@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quarantine Facility Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden { display: none !important; }
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #3b82f6; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans h-screen flex flex-col">
+
+    <header class="bg-white shadow">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-gray-800">Quarantine Facility App</h1>
+            <div class="flex space-x-4">
+                <button onclick="switchTab('nurse')" id="tab-nurse" class="tab-active pb-1">Nurse View</button>
+                <button onclick="switchTab('doctor')" id="tab-doctor" class="pb-1 text-gray-500 hover:text-blue-500">Doctor View</button>
+                <button onclick="switchTab('admin')" id="tab-admin" class="pb-1 text-gray-500 hover:text-blue-500">Admin View</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-8 flex-grow w-full">
+        
+        <div id="notification" class="hidden mb-4 p-3 rounded text-white text-sm font-semibold transition-all"></div>
+
+        <section id="view-nurse" class="view-section block">
+            <h2 class="text-2xl font-semibold mb-4">Nurse Dashboard: Temperature Logs</h2>
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <table class="min-w-full text-left border-collapse">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="py-3 px-4">Bed / Patient</th>
+                            <th class="py-3 px-4">History (Last 3)</th>
+                            <th class="py-3 px-4">Today's Temp (°C)</th>
+                            <th class="py-3 px-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="nurse-table-body" class="divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="view-doctor" class="view-section hidden">
+            <h2 class="text-2xl font-semibold mb-4">Doctor Dashboard: Patient Status</h2>
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <table class="min-w-full text-left border-collapse">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="py-3 px-4">Bed / Patient</th>
+                            <th class="py-3 px-4">Today's Temp</th>
+                            <th class="py-3 px-4">Visit Status</th>
+                            <th class="py-3 px-4">Discharge (3 days < 37.5)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="doctor-table-body" class="divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="view-admin" class="view-section hidden">
+            <h2 class="text-2xl font-semibold mb-4">Admin Dashboard: Facility Management</h2>
+            
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-blue-100 p-4 rounded shadow">
+                    <h3 class="text-lg font-bold text-blue-800">Occupied Beds</h3>
+                    <p id="kpi-occupied" class="text-2xl font-bold">0 / 74</p>
+                </div>
+                <div class="bg-green-100 p-4 rounded shadow">
+                    <h3 class="text-lg font-bold text-green-800">Total Discharged</h3>
+                    <p id="kpi-discharged" class="text-2xl font-bold">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-lg shadow mb-6 border-l-4 border-blue-500">
+                <h3 class="text-lg font-bold mb-3">Admit New Patient</h3>
+                <div class="flex space-x-3 items-end">
+                    <div class="flex-1">
+                        <label class="block text-sm font-semibold mb-1">Full Name</label>
+                        <input type="text" id="new-patient-name" class="w-full border rounded p-2" placeholder="e.g. John Doe">
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm font-semibold mb-1">Aadhaar Number (Optional)</label>
+                        <input type="text" id="new-patient-aadhaar" class="w-full border rounded p-2" placeholder="12-digit number">
+                    </div>
+                    <div>
+                        <button onclick="admitPatient()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 font-semibold shadow">
+                            + Assign Bed
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <table class="min-w-full text-left border-collapse">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="py-3 px-4">Bed / Patient</th>
+                            <th class="py-3 px-4">Aadhaar</th>
+                            <th class="py-3 px-4">Clearance Status</th>
+                            <th class="py-3 px-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-table-body" class="divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Data Structure
+        let patients = [
+            { id: 1, name: "Arjun Sharma", aadhaar: "123456789012", bed: 101, temps: [38.5, 38.0], tempToday: null, visitedToday: false, readyForDischarge: false, discharged: false },
+            { id: 2, name: "Priya Patel", aadhaar: "", bed: 102, temps: [37.1, 37.0, 37.4], tempToday: null, visitedToday: false, readyForDischarge: false, discharged: false }
+        ];
+
+        let totalDischarged = 0;
+        const MAX_BEDS = 74;
+
+        // UI Routing 
+        function switchTab(role) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${role}`).classList.remove('hidden');
+            
+            document.querySelectorAll('header button').forEach(el => {
+                el.classList.remove('tab-active');
+                el.classList.add('text-gray-500');
+            });
+            document.getElementById(`tab-${role}`).classList.add('tab-active');
+            document.getElementById(`tab-${role}`).classList.remove('text-gray-500');
+
+            renderUI();
+        }
+
+        function showNotification(message, isError = false) {
+            const notif = document.getElementById('notification');
+            notif.textContent = message;
+            notif.className = `mb-4 p-3 rounded text-white text-sm font-semibold transition-all block ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            setTimeout(() => { notif.classList.add('hidden'); }, 4000);
+        }
+
+        // Logic Check: 3 Consecutive Days without Fever
+        function canBeDischarged(patient) {
+            const allTemps = [...patient.temps];
+            if (patient.tempToday !== null) allTemps.push(patient.tempToday);
+            if (allTemps.length < 3) return false;
+            return allTemps.slice(-3).every(temp => temp < 37.5);
+        }
+
+        // Find an empty bed between 1 and 74
+        function getAvailableBed() {
+            const occupiedBeds = patients.filter(p => !p.discharged).map(p => p.bed);
+            for (let i = 1; i <= MAX_BEDS; i++) {
+                if (!occupiedBeds.includes(i)) return i;
+            }
+            return null; // Facility is full
+        }
+
+        // --- Role Actions ---
+
+        // ADMIN ACTION: Admit new patient
+        function admitPatient() {
+            const nameInput = document.getElementById('new-patient-name').value.trim();
+            const aadhaarInput = document.getElementById('new-patient-aadhaar').value.trim();
+
+            if (!nameInput) {
+                showNotification("Patient Name is required.", true);
+                return;
+            }
+
+            const availableBed = getAvailableBed();
+            if (availableBed === null) {
+                showNotification("Facility is at maximum capacity (74 beds). Cannot admit new patient.", true);
+                return;
+            }
+
+            const newPatient = {
+                id: Date.now(), // Generate unique ID
+                name: nameInput,
+                aadhaar: aadhaarInput,
+                bed: availableBed,
+                temps: [],
+                tempToday: null,
+                visitedToday: false,
+                readyForDischarge: false,
+                discharged: false
+            };
+
+            patients.push(newPatient);
+            
+            // Clear form
+            document.getElementById('new-patient-name').value = '';
+            document.getElementById('new-patient-aadhaar').value = '';
+
+            showNotification(`${nameInput} admitted to Bed ${availableBed}. They now appear on the Nurse Dashboard.`);
+            renderUI();
+        }
+
+        // NURSE ACTION
+        function recordTemperature(id) {
+            const patient = patients.find(p => p.id === id);
+            const temp = parseFloat(document.getElementById(`temp-input-${id}`).value);
+
+            if (isNaN(temp) || temp < 32 || temp > 43) {
+                showNotification("Invalid temperature! Must be between 32°C and 43°C.", true);
+                return;
+            }
+            if (confirm(`Confirm saving ${temp}°C for ${patient.name}?`)) {
+                patient.tempToday = temp;
+                showNotification(`Temperature recorded for ${patient.name}`);
+                renderUI();
+            }
+        }
+
+        // DOCTOR ACTION
+        function markVisited(id) {
+            const patient = patients.find(p => p.id === id);
+            if (patient.tempToday === null) {
+                showNotification(`Cannot mark visited! Nurse must record temperature first.`, true);
+                return;
+            }
+            patient.visitedToday = true;
+            renderUI();
+        }
+
+        function authorizeDischarge(id) {
+            patients.find(p => p.id === id).readyForDischarge = true;
+            showNotification(`Discharge authorized. Admin notified.`);
+            renderUI();
+        }
+
+        // ADMIN ACTION
+        function completeDischarge(id) {
+            const patient = patients.find(p => p.id === id);
+            patient.discharged = true;
+            totalDischarged++;
+            showNotification(`Patient discharged. Bed ${patient.bed} is now empty and ready for a new admission.`);
+            renderUI();
+        }
+
+        // --- Render Functions ---
+
+        function renderUI() {
+            renderNurseTable();
+            renderDoctorTable();
+            renderAdminTable();
+        }
+
+        function renderNurseTable() {
+            const tbody = document.getElementById('nurse-table-body');
+            tbody.innerHTML = '';
+            
+            patients.filter(p => !p.discharged).forEach(p => {
+                const history = p.temps.slice(-3).join(', ') || 'New Admission';
+                const row = document.createElement('tr');
+                
+                if (p.tempToday !== null) {
+                    row.innerHTML = `
+                        <td class="py-3 px-4"><strong>Bed ${p.bed}</strong><br>${p.name}</td>
+                        <td class="py-3 px-4 text-sm text-gray-500">${history}</td>
+                        <td class="py-3 px-4 text-green-600 font-bold">${p.tempToday} °C</td>
+                        <td class="py-3 px-4"><span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded">Recorded</span></td>
+                    `;
+                } else {
+                    row.innerHTML = `
+                        <td class="py-3 px-4"><strong>Bed ${p.bed}</strong><br>${p.name}</td>
+                        <td class="py-3 px-4 text-sm text-gray-500">${history}</td>
+                        <td class="py-3 px-4"><input type="number" step="0.1" id="temp-input-${p.id}" class="border rounded p-1 w-20 text-sm" placeholder="°C" /></td>
+                        <td class="py-3 px-4"><button onclick="recordTemperature(${p.id})" class="bg-blue-500 text-white text-sm px-3 py-1 rounded hover:bg-blue-600">Save</button></td>
+                    `;
+                }
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderDoctorTable() {
+            const tbody = document.getElementById('doctor-table-body');
+            tbody.innerHTML = '';
+            
+            patients.filter(p => !p.discharged).forEach(p => {
+                const row = document.createElement('tr');
+                const canDischarge = canBeDischarged(p);
+                
+                const tempDisplay = p.tempToday !== null 
+                    ? `<span class="text-green-600 font-bold">${p.tempToday} °C</span>` 
+                    : `<span class="text-red-500 text-sm">Pending Nurse</span>`;
+                
+                let visitAction = p.visitedToday 
+                    ? `<span class="text-green-600 font-bold text-sm">✓ Visited</span>` 
+                    : `<button onclick="markVisited(${p.id})" class="${p.tempToday === null ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600'} text-white text-sm px-3 py-1 rounded">Mark Visited</button>`;
+
+                let dischargeAction = p.readyForDischarge 
+                    ? `<span class="text-green-600 font-bold text-sm">Authorized</span>` 
+                    : (canDischarge ? `<button onclick="authorizeDischarge(${p.id})" class="bg-green-500 text-white text-sm px-3 py-1 rounded hover:bg-green-600 shadow animate-pulse">Authorize</button>` : `<span class="text-gray-400 text-sm">Not Ready</span>`);
+
+                row.innerHTML = `
+                    <td class="py-3 px-4"><strong>Bed ${p.bed}</strong><br>${p.name}</td>
+                    <td class="py-3 px-4">${tempDisplay}</td>
+                    <td class="py-3 px-4">${visitAction}</td>
+                    <td class="py-3 px-4">${dischargeAction}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('admin-table-body');
+            tbody.innerHTML = '';
+            
+            const activePatients = patients.filter(p => !p.discharged);
+            
+            // Update KPIs
+            document.getElementById('kpi-occupied').textContent = `${activePatients.length} / ${MAX_BEDS}`;
+            document.getElementById('kpi-discharged').textContent = totalDischarged;
+
+            activePatients.forEach(p => {
+                const row = document.createElement('tr');
+                
+                let actionBtn = p.readyForDischarge 
+                    ? `<button onclick="completeDischarge(${p.id})" class="bg-red-500 text-white text-sm px-3 py-1 rounded hover:bg-red-600">Discharge Patient</button>`
+                    : `<span class="text-gray-400 text-sm">Awaiting Doctor</span>`;
+
+                let statusText = p.readyForDischarge 
+                    ? `<span class="text-green-600 font-bold">Cleared by Doctor</span>` 
+                    : `<span class="text-yellow-600">Under Treatment</span>`;
+
+                row.innerHTML = `
+                    <td class="py-3 px-4"><strong>Bed ${p.bed}</strong><br>${p.name}</td>
+                    <td class="py-3 px-4 text-sm">${p.aadhaar || 'N/A'}</td>
+                    <td class="py-3 px-4">${statusText}</td>
+                    <td class="py-3 px-4">${actionBtn}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        renderUI();
+    </script>
+</body>
+</html>
